@@ -1,0 +1,82 @@
+// SPI master: burst transfers, 16-deep TX/RX FIFOs, clock divider,
+// stall timeout and sticky error flags.
+//
+// err bits (sticky until err_clr; a new error in the same cycle as err_clr
+// stays set):
+//   [0] timeout      burst stalled for `timeout` cycles and was aborted
+//   [1] tx_overflow  tx_wr while tx_full (byte dropped)
+//   [2] rx_underflow rx_rd while rx_empty (read ignored)
+//   [3] bad_len      start with burst_len == 0 (start ignored)
+//   [4] start_busy   start while busy (start ignored)
+// After a timeout, bytes of the aborted burst that were already written may
+// still sit in the TX FIFO; the host should drain or reset before retrying.
+module spi_top (
+    input  wire        clk,
+    input  wire        rst_n,
+    // host side
+    input  wire        start,
+    input  wire [7:0]  burst_len,
+    input  wire [7:0]  div,
+    input  wire [15:0] timeout,      // stall limit in clk cycles, 0 = off
+    input  wire        tx_wr,
+    input  wire [7:0]  tx_data,
+    output wire        tx_full,
+    input  wire        rx_rd,
+    output wire [7:0]  rx_data,
+    output wire        rx_empty,
+    output wire        busy,
+    output wire        done,
+    input  wire        err_clr,
+    output reg  [4:0]  err,
+    output wire        error,        // OR of all err bits
+    // SPI pins
+    output wire        sclk,
+    output wire        mosi,
+    input  wire        miso,
+    output wire        cs_n
+);
+    wire       tx_empty, rx_full;
+    wire [7:0] tx_byte, rx_byte, div_q;
+    wire       byte_start, byte_done, shift_busy;
+    wire       rise_tick, fall_tick;
+    wire       timed_out;
+
+    sync_fifo u_tx (.clk(clk), .rst_n(rst_n),
+        .wr_en(tx_wr), .wr_data(tx_data), .full(tx_full),
+        .rd_en(byte_start), .rd_data(tx_byte), .empty(tx_empty));
+
+    sync_fifo u_rx (.clk(clk), .rst_n(rst_n),
+        .wr_en(byte_done), .wr_data(rx_byte), .full(rx_full),
+        .rd_en(rx_rd), .rd_data(rx_data), .empty(rx_empty));
+
+    spi_fsm u_fsm (.clk(clk), .rst_n(rst_n), .start(start),
+        .burst_len(burst_len), .div(div), .timeout(timeout),
+        .tx_empty(tx_empty), .rx_full(rx_full), .byte_done(byte_done),
+        .byte_start(byte_start), .div_q(div_q), .cs_n(cs_n), .busy(busy),
+        .done(done), .timed_out(timed_out));
+
+    clk_div u_div (.clk(clk), .rst_n(rst_n), .en(shift_busy), .div(div_q),
+        .sclk(sclk), .rise_tick(rise_tick), .fall_tick(fall_tick));
+
+    spi_shift u_shift (.clk(clk), .rst_n(rst_n), .start(byte_start),
+        .tx_data(tx_byte), .rise_tick(rise_tick), .fall_tick(fall_tick),
+        .miso(miso), .mosi(mosi), .rx_data(rx_byte),
+        .busy(shift_busy), .done(byte_done));
+
+    // error detection
+    wire [4:0] err_set = {
+        start && busy,                          // [4] start_busy
+        start && !busy && (burst_len == 8'd0),  // [3] bad_len
+        rx_rd && rx_empty,                      // [2] rx_underflow
+        tx_wr && tx_full,                       // [1] tx_overflow
+        timed_out                               // [0] timeout
+    };
+
+    always @(posedge clk or negedge rst_n) begin
+        if (!rst_n)       err <= 5'd0;
+        else if (err_clr) err <= err_set;
+        else              err <= err | err_set;
+    end
+
+    assign error = |err;
+endmodule
