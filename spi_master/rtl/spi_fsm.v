@@ -1,4 +1,5 @@
-// Burst controller: keeps CS low for burst_len bytes.
+// Burst controller: keeps CS low for burst_len bytes. div, cpol and cpha
+// are sampled on start and held until the burst ends.
 // If the burst stalls (TX FIFO empty or RX FIFO full) for `timeout` clock
 // cycles, the burst is aborted: CS is released after the normal hold time,
 // and `done` pulses. timeout = 0 disables. `timed_out` is high in the cycle
@@ -9,12 +10,16 @@ module spi_fsm (
     input  wire        start,
     input  wire [7:0]  burst_len,    // 1 to 255
     input  wire [7:0]  div,
+    input  wire        cpol,
+    input  wire        cpha,
     input  wire [15:0] timeout,      // stall limit in clk cycles, 0 = off
     input  wire        tx_empty,
     input  wire        rx_full,
     input  wire        byte_done,    // from spi_shift
     output wire        byte_start,   // to spi_shift, also pops TX FIFO
     output reg  [7:0]  div_q,        // divider held for the whole burst
+    output reg         cpol_q,       // SPI mode held for the whole burst
+    output reg         cpha_q,
     output reg         cs_n,
     output wire        busy,
     output reg         done,
@@ -38,6 +43,8 @@ module spi_fsm (
             cs_n       <= 1'b1;
             done       <= 1'b0;
             div_q      <= 8'd0;
+            cpol_q     <= 1'b0;
+            cpha_q     <= 1'b0;
             bytes_left <= 8'd0;
             wait_cnt   <= 8'd0;
             tmo_q      <= 16'd0;
@@ -49,6 +56,8 @@ module spi_fsm (
                 IDLE: if (start && burst_len != 0) begin
                     bytes_left <= burst_len;
                     div_q      <= div;
+                    cpol_q     <= cpol;
+                    cpha_q     <= cpha;
                     tmo_q      <= timeout;
                     wait_cnt   <= div;
                     stall_cnt  <= 16'd0;
