@@ -1,4 +1,4 @@
-// SPI master: burst transfers, 16-deep TX/RX FIFOs, clock divider,
+// SPI master: SPI modes 0-3 (MSB first), burst transfers, 16-deep TX/RX FIFOs, clock divider,
 // stall timeout and sticky error flags.
 //
 // err bits (sticky until err_clr; a new error in the same cycle as err_clr
@@ -8,6 +8,9 @@
 //   [2] rx_underflow rx_rd while rx_empty (read ignored)
 //   [3] bad_len      start with burst_len == 0 (start ignored)
 //   [4] start_busy   start while busy (start ignored)
+// SPI mode: cpol/cpha are sampled on start and held for the burst. Between
+// bursts SCLK idles at the cpol input, so set the mode before start (it then
+// shows on SCLK at least div+1 clocks before the first edge).
 // FIFO flush: on a timeout the TX FIFO is emptied in the same cycle that
 // `timed_out` pulses (one cycle before `done`), so unsent bytes of the
 // aborted burst never leak into the next one. Bytes already received stay in
@@ -20,6 +23,8 @@ module spi_top (
     input  wire        start,
     input  wire [7:0]  burst_len,
     input  wire [7:0]  div,
+    input  wire        cpol,         // SPI mode = {cpol, cpha}
+    input  wire        cpha,
     input  wire [15:0] timeout,      // stall limit in clk cycles, 0 = off
     input  wire        tx_wr,
     input  wire [7:0]  tx_data,
@@ -43,8 +48,12 @@ module spi_top (
     wire       tx_empty, rx_full;
     wire [7:0] tx_byte, rx_byte, div_q;
     wire       byte_start, byte_done, shift_busy;
-    wire       rise_tick, fall_tick;
+    wire       lead_tick, trail_tick;
     wire       timed_out;
+    wire       cpol_q, cpha_q;
+    // SCLK idles at the cpol input between bursts, so a mode change shows on
+    // SCLK before the next CS falling edge; during a burst the latched value.
+    wire       sclk_pol = busy ? cpol_q : cpol;
 
     sync_fifo u_tx (.clk(clk), .rst_n(rst_n), .flush(tx_flush || timed_out),
         .wr_en(tx_wr), .wr_data(tx_data), .full(tx_full),
@@ -55,16 +64,20 @@ module spi_top (
         .rd_en(rx_rd), .rd_data(rx_data), .empty(rx_empty));
 
     spi_fsm u_fsm (.clk(clk), .rst_n(rst_n), .start(start),
-        .burst_len(burst_len), .div(div), .timeout(timeout),
+        .burst_len(burst_len), .div(div), .cpol(cpol), .cpha(cpha),
+        .timeout(timeout),
         .tx_empty(tx_empty), .rx_full(rx_full), .byte_done(byte_done),
-        .byte_start(byte_start), .div_q(div_q), .cs_n(cs_n), .busy(busy),
+        .byte_start(byte_start), .div_q(div_q), .cpol_q(cpol_q),
+        .cpha_q(cpha_q), .cs_n(cs_n), .busy(busy),
         .done(done), .timed_out(timed_out));
 
-    clk_div u_div (.clk(clk), .rst_n(rst_n), .en(shift_busy), .div(div_q),
-        .sclk(sclk), .rise_tick(rise_tick), .fall_tick(fall_tick));
+    clk_div u_div (.clk(clk), .rst_n(rst_n), .en(shift_busy), .cpol(sclk_pol),
+        .div(div_q), .sclk(sclk), .lead_tick(lead_tick),
+        .trail_tick(trail_tick));
 
     spi_shift u_shift (.clk(clk), .rst_n(rst_n), .start(byte_start),
-        .tx_data(tx_byte), .rise_tick(rise_tick), .fall_tick(fall_tick),
+        .cpha(cpha_q), .tx_data(tx_byte), .lead_tick(lead_tick),
+        .trail_tick(trail_tick),
         .miso(miso), .mosi(mosi), .rx_data(rx_byte),
         .busy(shift_busy), .done(byte_done));
 

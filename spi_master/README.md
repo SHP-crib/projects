@@ -1,6 +1,6 @@
 # SPI master (Verilog)
 
-SPI master with burst transfers, 16-deep TX/RX FIFOs, a configurable clock
+SPI master supporting all four SPI modes (MSB first), with burst transfers, 16-deep TX/RX FIFOs, a configurable clock
 divider, and timeout/error reporting. Plain Verilog-2001.
 
 ## Modules (`rtl/`)
@@ -9,8 +9,8 @@ divider, and timeout/error reporting. Plain Verilog-2001.
 |------|---------|
 | `spi_top.v`   | Top level: FIFOs, controller, divider, shifter, sticky error register |
 | `spi_fsm.v`   | Burst controller: CS setup/hold, byte sequencing, stall timeout |
-| `spi_shift.v` | One-byte shifter, SPI mode 0 (CPOL=0, CPHA=0), MSB first |
-| `clk_div.v`   | SCLK generator: `SCLK = clk / (2*(div+1))` |
+| `spi_shift.v` | One-byte shifter, any CPHA, MSB first |
+| `clk_div.v`   | SCLK generator: `SCLK = clk / (2*(div+1))`, idles at CPOL |
 | `sync_fifo.v` | Synchronous FIFO with flush, default 8 bits x 16 |
 
 ## Host interface (`spi_top`)
@@ -22,6 +22,22 @@ divider, and timeout/error reporting. Plain Verilog-2001.
   (`rx_data` shows the oldest byte before the read).
 - `timeout` is the number of clock cycles a burst may stall (TX empty or RX
   full) before it is aborted. `0` disables it.
+
+### SPI mode
+
+Set `cpol` and `cpha` (mode = `{cpol, cpha}`) before pulsing `start`. They
+are sampled on `start` and held for the whole burst, like `div`.
+
+| Mode | CPOL | CPHA | SCLK idle | MOSI changes | MISO sampled |
+|------|------|------|-----------|--------------|--------------|
+| 0 | 0 | 0 | low  | falling edge (first bit before first edge) | rising edge  |
+| 1 | 0 | 1 | low  | rising edge  | falling edge |
+| 2 | 1 | 0 | high | rising edge (first bit before first edge)  | falling edge |
+| 3 | 1 | 1 | high | falling edge | rising edge  |
+
+Between bursts SCLK idles at the current `cpol` input, so a new CPOL shows on
+SCLK before CS goes low. Changing `cpol`/`cpha` during a burst has no effect
+until it ends.
 
 ### Error flags
 
@@ -53,3 +69,7 @@ Needs Icarus Verilog (`apt-get install iverilog`).
 ```sh
 ./run_tests.sh
 ```
+
+It exits non-zero if any test prints `FAIL`. `tb/spi_slave_model.v` is a
+behavioural slave used to check all four modes: it checks the SCLK idle level
+at both CS edges and that MOSI never changes on its sampling edge.
