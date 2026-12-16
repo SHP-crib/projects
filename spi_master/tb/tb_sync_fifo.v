@@ -1,12 +1,12 @@
 `timescale 1ns/1ps
 module tb_sync_fifo;
-    reg clk = 0, rst_n = 0, wr_en = 0, rd_en = 0;
+    reg clk = 0, rst_n = 0, wr_en = 0, rd_en = 0, flush = 0;
     reg [7:0] wr_data = 0;
     wire [7:0] rd_data;
     wire full, empty;
     integer i, errors = 0;
 
-    sync_fifo dut (.clk(clk), .rst_n(rst_n), .wr_en(wr_en), .wr_data(wr_data),
+    sync_fifo dut (.clk(clk), .rst_n(rst_n), .flush(flush), .wr_en(wr_en), .wr_data(wr_data),
                    .rd_en(rd_en), .rd_data(rd_data), .full(full), .empty(empty));
 
     always #5 clk = ~clk;
@@ -60,6 +60,19 @@ module tb_sync_fifo;
         check(rd_data === 8'hB1 && !empty, "simultaneous read and write");
         pop;
         check(empty, "count unchanged by both");
+
+        for (i = 0; i < 5; i = i + 1) push(8'h30 + i);
+        flush = 1; @(negedge clk); flush = 0;
+        check(empty && !full, "flush empties FIFO");
+        push(8'h44);
+        check(rd_data === 8'h44 && !empty, "write after flush comes out");
+        pop;
+
+        for (i = 0; i < 16; i = i + 1) push(i);
+        flush = 1; wr_en = 1; wr_data = 8'h55; rd_en = 1;   // flush wins
+        @(negedge clk);
+        flush = 0; wr_en = 0; rd_en = 0;
+        check(empty && !full, "flush wins over write and read");
 
         $display("Errors: %0d", errors);
         $finish;

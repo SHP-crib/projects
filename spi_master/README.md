@@ -11,7 +11,7 @@ divider, and timeout/error reporting. Plain Verilog-2001.
 | `spi_fsm.v`   | Burst controller: CS setup/hold, byte sequencing, stall timeout |
 | `spi_shift.v` | One-byte shifter, SPI mode 0 (CPOL=0, CPHA=0), MSB first |
 | `clk_div.v`   | SCLK generator: `SCLK = clk / (2*(div+1))` |
-| `sync_fifo.v` | Synchronous FIFO, default 8 bits x 16 |
+| `sync_fifo.v` | Synchronous FIFO with flush, default 8 bits x 16 |
 
 ## Host interface (`spi_top`)
 
@@ -36,7 +36,15 @@ valid when `done` pulses.
 | 3 | bad_len      | `start` with `burst_len == 0`, ignored |
 | 4 | start_busy   | `start` while busy, ignored |
 
-After a timeout, unsent bytes stay in the TX FIFO and go out on the next burst.
+### FIFO flush
+
+- On a timeout the TX FIFO is emptied automatically, in the cycle before
+  `done`, so unsent bytes of the aborted burst never go out on the next one.
+  Any byte written to TX before that `done` is dropped too. Bytes already
+  received stay in the RX FIFO so the host can still read them.
+- `tx_flush` / `rx_flush` empty a FIFO at any time (one-cycle pulse). A write
+  or read in the same cycle is dropped. Flushing TX during a burst makes the
+  burst stall, which ends in a timeout if one is set.
 
 ## Simulation
 
