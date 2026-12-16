@@ -1,0 +1,62 @@
+[*] 4-byte burst, mode 0, div=1
+[dumpfile] "spi_top.vcd"
+[timestart] 0
+[size] 1500 850
+[pos] -1 -1
+*-18.361713 0 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1
+[sst_width] 200
+[signals_width] 230
+[sst_expanded] 1
+[sst_vpaned_height] 250
+@200
+-Host side
+@28
+tb_spi_top.clk
+@28
+tb_spi_top.start
+@24
+tb_spi_top.burst_len[7:0]
+@28
+tb_spi_top.tx_wr
+@22
+tb_spi_top.tx_data[7:0]
+@200
+-SPI bus
+@28
+tb_spi_top.cs_n
+@28
+tb_spi_top.sclk
+@28
+tb_spi_top.mosi
+@28
+tb_spi_top.miso
+@200
+-Inside
+@28
+tb_spi_top.dut.lead_tick
+@28
+tb_spi_top.dut.trail_tick
+@22
+tb_spi_top.dut.tx_byte[7:0]
+@28
+tb_spi_top.dut.byte_start
+@28
+tb_spi_top.dut.byte_done
+@22
+tb_spi_top.dut.rx_byte[7:0]
+@28
+tb_spi_top.dut.tx_empty
+@28
+tb_spi_top.rx_empty
+@28
+tb_spi_top.rx_rd
+@22
+tb_spi_top.rx_data[7:0]
+@200
+-Status
+@28
+tb_spi_top.busy
+@28
+tb_spi_top.done
+@22
+tb_spi_top.err[4:0]

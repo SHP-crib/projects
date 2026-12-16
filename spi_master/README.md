@@ -64,12 +64,20 @@ valid when `done` pulses.
 
 ## Simulation
 
-Needs Icarus Verilog (`apt-get install iverilog`).
+Needs Icarus Verilog (`apt-get install iverilog`, or the Windows installer
+from https://bleyer.org/icarus/).
 
 ```sh
-./run_tests.sh
+./run_tests.sh        # Linux / macOS
+run_tests.bat         # Windows Command Prompt
 ```
 
 It exits non-zero if any test prints `FAIL`. `tb/spi_slave_model.v` is a
 behavioural slave used to check all four modes: it checks the SCLK idle level
 at both CS edges and that MOSI never changes on its sampling edge.
+
+## Demo
+
+[DEMO.md](DEMO.md) covers installing the tools, running the tests and
+opening the prepared GTKWave views in `demo/`, e.g.
+`gtkwave build/spi_top.vcd demo/1_burst.gtkw`.

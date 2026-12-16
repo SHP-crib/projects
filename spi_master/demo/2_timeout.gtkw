@@ -1,0 +1,34 @@
+[*] Timeout: 4-byte burst, only 2 bytes in TX
+[dumpfile] "spi_top.vcd"
+[timestart] 44500000
+[size] 1500 850
+[pos] -1 -1
+*-18.754030 44500000 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1
+[sst_width] 200
+[signals_width] 230
+[sst_expanded] 1
+[sst_vpaned_height] 250
+@28
+tb_spi_top.start
+@24
+tb_spi_top.burst_len[7:0]
+@24
+tb_spi_top.timeout[15:0]
+@28
+tb_spi_top.cs_n
+@28
+tb_spi_top.sclk
+@28
+tb_spi_top.mosi
+@28
+tb_spi_top.dut.tx_empty
+@24
+tb_spi_top.dut.u_fsm.stall_cnt[15:0]
+@28
+tb_spi_top.dut.timed_out
+@28
+tb_spi_top.done
+@22
+tb_spi_top.err[4:0]
+@28
+tb_spi_top.error
