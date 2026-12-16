@@ -1,0 +1,30 @@
+[*] Sticky error flags
+[dumpfile] "spi_top.vcd"
+[timestart] 57400000
+[size] 1500 850
+[pos] -1 -1
+*-17.946675 57400000 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1
+[sst_width] 200
+[signals_width] 230
+[sst_expanded] 1
+[sst_vpaned_height] 250
+@28
+tb_spi_top.tx_wr
+@28
+tb_spi_top.tx_full
+@28
+tb_spi_top.rx_rd
+@28
+tb_spi_top.rx_empty
+@28
+tb_spi_top.start
+@24
+tb_spi_top.burst_len[7:0]
+@28
+tb_spi_top.busy
+@28
+tb_spi_top.err_clr
+@22
+tb_spi_top.err[4:0]
+@28
+tb_spi_top.error
