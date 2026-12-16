@@ -1,6 +1,7 @@
 `timescale 1ns/1ps
 module tb_spi_top;
-    reg clk = 0, rst_n = 0, start = 0, tx_wr = 0, rx_rd = 0, err_clr = 0;
+    reg clk = 0, rst_n = 0, start = 0, tx_wr = 0, rx_rd = 0, err_clr = 0,
+        tx_flush = 0, rx_flush = 0;
     reg [7:0] burst_len = 0, div = 0, tx_data = 0;
     reg [15:0] timeout = 0;
     wire tx_full, rx_empty, busy, done, sclk, mosi, cs_n, error;
@@ -16,7 +17,7 @@ module tb_spi_top;
         .div(div), .timeout(timeout), .tx_wr(tx_wr), .tx_data(tx_data),
         .tx_full(tx_full), .rx_rd(rx_rd), .rx_data(rx_data),
         .rx_empty(rx_empty), .busy(busy), .done(done), .err_clr(err_clr),
-        .err(err), .error(error), .sclk(sclk), .mosi(mosi), .miso(miso),
+        .err(err), .error(error), .tx_flush(tx_flush), .rx_flush(rx_flush), .sclk(sclk), .mosi(mosi), .miso(miso),
         .cs_n(cs_n));
 
     always #5 clk = ~clk;
@@ -157,12 +158,40 @@ module tb_spi_top;
         ok = 1;
         for (i = 0; i < 16; i = i + 1) pop_check(i, ok);
         check(ok && rx_empty, "RX data intact after timeout");
-        // leftover 0x77 still in TX: send it out to drain
+        check(dut.tx_empty, "timeout flushed unsent TX byte");
+        // next burst must send only its own byte, not the stale 0x77
+        push(8'h88);
         go(1, 0, 0);
         wait (done); @(negedge clk);
-        ok = 1; pop_check(8'h77, ok);
-        check(ok, "leftover TX byte drains on next burst");
+        ok = 1; pop_check(8'h88, ok);
+        check(ok && rx_empty && sclk_count == 8 && dut.tx_empty,
+              "next burst sends only its own byte");
         clear_err;
+
+        // ---- timeout with TX partly loaded mid-burst (RX full) ----
+        for (i = 0; i < 16; i = i + 1) push(i);
+        go(16, 0, 0);
+        wait (done); @(negedge clk);         // RX full again
+        push(8'h61); push(8'h62); push(8'h63);
+        go(3, 0, 16'd40);
+        wait (done); @(negedge clk);
+        check(err == E_TIMEOUT && dut.tx_empty && sclk_count == 0,
+              "timeout flushes all 3 unsent TX bytes");
+        ok = 1;
+        for (i = 0; i < 16; i = i + 1) pop_check(i, ok);
+        check(ok && rx_empty, "RX kept on timeout");
+        clear_err;
+
+        // ---- explicit flush inputs ----
+        push(8'h91); push(8'h92);
+        tx_flush = 1; @(negedge clk); tx_flush = 0;
+        check(dut.tx_empty && err == 0, "tx_flush empties TX FIFO");
+        push(8'h93);
+        go(1, 0, 0);
+        wait (done); @(negedge clk);
+        check(!rx_empty && rx_data == 8'h93, "burst after tx_flush sends new byte");
+        rx_flush = 1; @(negedge clk); rx_flush = 0;
+        check(rx_empty && err == 0, "rx_flush empties RX FIFO");
 
         // ---- TX overflow ----
         for (i = 0; i < 16; i = i + 1) push_raw(8'hC0 + i);

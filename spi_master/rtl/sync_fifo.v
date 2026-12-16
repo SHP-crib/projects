@@ -4,6 +4,7 @@ module sync_fifo #(
 )(
     input  wire             clk,
     input  wire             rst_n,
+    input  wire             flush,       // empties the FIFO, wins over wr_en/rd_en
     input  wire             wr_en,
     input  wire [WIDTH-1:0] wr_data,
     input  wire             rd_en,
@@ -26,6 +27,9 @@ module sync_fifo #(
         if (!rst_n) begin
             wr_ptr <= 0;
             rd_ptr <= 0;
+        end else if (flush) begin
+            wr_ptr <= 0;
+            rd_ptr <= 0;
         end else begin
             if (do_wr) wr_ptr <= wr_ptr + 1'b1;
             if (do_rd) rd_ptr <= rd_ptr + 1'b1;
@@ -33,5 +37,5 @@ module sync_fifo #(
     end
 
     always @(posedge clk)
-        if (do_wr) mem[wr_ptr[AW-1:0]] <= wr_data;
+        if (do_wr && !flush) mem[wr_ptr[AW-1:0]] <= wr_data;
 endmodule

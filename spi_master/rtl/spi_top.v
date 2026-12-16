@@ -8,8 +8,11 @@
 //   [2] rx_underflow rx_rd while rx_empty (read ignored)
 //   [3] bad_len      start with burst_len == 0 (start ignored)
 //   [4] start_busy   start while busy (start ignored)
-// After a timeout, bytes of the aborted burst that were already written may
-// still sit in the TX FIFO; the host should drain or reset before retrying.
+// FIFO flush: on a timeout the TX FIFO is emptied in the same cycle that
+// `timed_out` pulses (one cycle before `done`), so unsent bytes of the
+// aborted burst never leak into the next one. Bytes already received stay in
+// the RX FIFO. tx_flush / rx_flush empty a FIFO at any time; a write or read
+// in the same cycle is dropped. Flushing TX during a burst makes it stall.
 module spi_top (
     input  wire        clk,
     input  wire        rst_n,
@@ -27,6 +30,8 @@ module spi_top (
     output wire        busy,
     output wire        done,
     input  wire        err_clr,
+    input  wire        tx_flush,     // empty the TX FIFO
+    input  wire        rx_flush,     // empty the RX FIFO
     output reg  [4:0]  err,
     output wire        error,        // OR of all err bits
     // SPI pins
@@ -41,11 +46,11 @@ module spi_top (
     wire       rise_tick, fall_tick;
     wire       timed_out;
 
-    sync_fifo u_tx (.clk(clk), .rst_n(rst_n),
+    sync_fifo u_tx (.clk(clk), .rst_n(rst_n), .flush(tx_flush || timed_out),
         .wr_en(tx_wr), .wr_data(tx_data), .full(tx_full),
         .rd_en(byte_start), .rd_data(tx_byte), .empty(tx_empty));
 
-    sync_fifo u_rx (.clk(clk), .rst_n(rst_n),
+    sync_fifo u_rx (.clk(clk), .rst_n(rst_n), .flush(rx_flush),
         .wr_en(byte_done), .wr_data(rx_byte), .full(rx_full),
         .rd_en(rx_rd), .rd_data(rx_data), .empty(rx_empty));
 
