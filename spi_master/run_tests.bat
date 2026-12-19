@@ -8,6 +8,7 @@ call :run tb_clk_div   rtl\clk_div.v || goto :fail
 call :run tb_sync_fifo rtl\sync_fifo.v || goto :fail
 call :run tb_spi_shift rtl\clk_div.v rtl\spi_shift.v tb\spi_slave_model.v || goto :fail
 call :run tb_spi_top   rtl\clk_div.v rtl\sync_fifo.v rtl\spi_shift.v rtl\spi_fsm.v rtl\spi_top.v tb\spi_slave_model.v || goto :fail
+call :run tb_fpga_top  fpga\basys3\fpga_top.v rtl\clk_div.v rtl\sync_fifo.v rtl\spi_shift.v rtl\spi_fsm.v rtl\spi_top.v || goto :fail
 findstr /b /c:"FAIL" build\all.log >nul && goto :fail
 echo ##### ALL TESTS PASSED
 exit /b 0
@@ -18,7 +19,7 @@ exit /b 1
 :run
 set name=%1
 echo ##### %name%
-iverilog -Wall -o build\%name%.vvp tb\%name%.v %2 %3 %4 %5 %6 %7 || exit /b 1
+iverilog -Wall -o build\%name%.vvp tb\%name%.v %2 %3 %4 %5 %6 %7 %8 %9 || exit /b 1
 pushd build
 vvp -n %name%.vvp | findstr /v /c:"VCD info" /c:"$finish" > %name%.log
 popd

@@ -81,3 +81,9 @@ at both CS edges and that MOSI never changes on its sampling edge.
 [DEMO.md](DEMO.md) covers installing the tools, running the tests and
 opening the prepared GTKWave views in `demo/`, e.g.
 `gtkwave build/spi_top.vcd demo/1_burst.gtkw`.
+
+## FPGA board
+
+[fpga/basys3/](fpga/basys3/README.md) has a Digilent Basys 3 top level with a
+MOSI-to-MISO loopback self-test (buttons, switches, LEDs, SPI on Pmod JA), the
+`.xdc` pin constraints, and Vivado build/program steps.
