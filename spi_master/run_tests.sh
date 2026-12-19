@@ -16,6 +16,8 @@ run tb_sync_fifo $R/sync_fifo.v
 run tb_spi_shift $R/clk_div.v $R/spi_shift.v tb/spi_slave_model.v
 run tb_spi_top   $R/clk_div.v $R/sync_fifo.v $R/spi_shift.v $R/spi_fsm.v $R/spi_top.v \
                  tb/spi_slave_model.v
+run tb_fpga_top  fpga/basys3/fpga_top.v $R/clk_div.v $R/sync_fifo.v $R/spi_shift.v \
+                 $R/spi_fsm.v $R/spi_top.v
 
 if grep -q FAIL build/all.log; then
     echo "##### SOME TESTS FAILED"; exit 1

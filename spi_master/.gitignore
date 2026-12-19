@@ -1,3 +1,7 @@
 build/
 *.vvp
 *.vcd
+.Xil/
+*.jou
+*.log
+*.str
